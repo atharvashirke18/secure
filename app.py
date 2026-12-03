@@ -1,14 +1,15 @@
-from django.db.models import query
+
 from flask import Flask, render_template, request
+import sqlite3
 from werkzeug.security import generate_password_hash, check_password_hash
 
 app = Flask(__name__)
 
-# Mock user database (no SQL database)
-users = {
-    "admin": generate_password_hash("Admin@123"),
-    "om": generate_password_hash("Om@12345")
-}
+# Mock SQL database (temporary)
+db = sqlite3.connect(":memory:", check_same_thread=False)
+db.execute("CREATE TABLE users (username TEXT, password TEXT)")
+db.execute("INSERT INTO users VALUES ('admin', 'Admin@123')")
+db.execute("INSERT INTO users VALUES ('om', 'Om@12345')")
 
 @app.route("/", methods=["GET", "POST"])
 def login():
@@ -18,22 +19,24 @@ def login():
         username = request.form["username"]
         password = request.form["password"]
 
-        # Secure authentication
-        query = f"'{username}' == 'admin' and '{password}' == 'Admin@123'"
+        # VULNERABLE CODE: SQL INJECTION
+        query = f"SELECT * FROM users WHERE username='{username}' AND password='{password}'"
+        result = db.execute(query).fetchone()
 
-        if username in users and check_password_hash(users[username], password):
+        # SECURE CODING: Uncomment this and comment vulnerable query above
+        # query = "SELECT * FROM users WHERE username=? AND password=?"
+        # result = db.execute(query, (username, password)).fetchone()
+
+        if result:
             message = "Login Successful!"
         else:
-            message = "Invalid Username or Password!"
+            message = "Invalid Login!"
 
-    # try:
-    #     if eval(query):
-    #         message = "Login Successful!"
-    #     else:
-    #         message = "Invalid Login!"
-    # except:
-    #     message = "Invalid Login!"
- 
+        
+
+        # SECURE PASSWORD HASHING (production-style improvement):
+        # Store password hashes and verify using check_password_hash()
+        # Never store plaintext passwords in a real application.
 
     return render_template("login.html", message=message)
 
